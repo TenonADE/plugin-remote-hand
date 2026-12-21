@@ -9,11 +9,11 @@
     "turnHooks": ["starting", "ending"],
     "peer": true,
     "session": {
-      "instructions": "Use native tools here in a text mirror of A's repo. Turns pull first and push last. For git/build/tests on A, hand_sync push before hand_exec, pull results. Check conflicts via hand_sync status.\n",
+      "instructions": "Edit A's text mirror with native tools. Turns pull first, push last. For git/build/tests, hand_sync push before hand_exec. See conflicts via hand_sync status.\n",
       "tools": [
         {
           "name": "hand_exec",
-          "description": "Run on A. Return jobId after wait seconds.",
+          "description": "Run in A's project (root-relative cwd). After wait seconds (default 10), return background jobId for hand_job.",
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -26,7 +26,7 @@
         },
         {
           "name": "hand_job",
-          "description": "Read or stop job.",
+          "description": "Read or cancel. Resume output at offset.",
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -39,7 +39,7 @@
         },
         {
           "name": "hand_sync",
-          "description": "Push to A or pull from A. Forced pull takes A on conflicts.",
+          "description": "Push to A or pull from A. Scope by file/dir paths. Forced pull takes A on conflicts.",
           "inputSchema": {
             "type": "object",
             "properties": {

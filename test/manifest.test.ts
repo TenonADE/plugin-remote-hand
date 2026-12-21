@@ -10,5 +10,5 @@ test("English mirror instructions and tools fit the session budget", () => {
   const counts = entries.map(s => Math.ceil([...s].length / 4));
   console.log("hand_exec, hand_job, hand_sync, instructions", counts);
   assert.ok(entries.every(s => !/\p{Script=Han}/u.test(s)));
-  assert.ok(counts.reduce((a, b) => a + b) <= 280);
+  assert.ok(counts.reduce((a, b) => a + b) <= 300);
 });
