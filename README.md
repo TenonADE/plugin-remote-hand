@@ -1,5 +1,56 @@
-# plugin-remote-hand
+# Remote hand
 
-Tenon 官方插件 remote hand：在项目机 A 的会话里使用另一台电脑 B 上的 agent，B 上放文本镜像，每轮开始对账拉取、结束写回，命令回 A 执行。
+会话和 Git 项目留在 A，B 用自己的账号运行 agent。每个会话在 B 的插件数据目录中有独立文本镜像，agent 用原生工具读写。命令通过 Tenon 的 MCP 门面回到 A 执行。
 
-设计见 Tenon 根仓 `docs/decisions.md` 的“官方插件”一节。
+## 安装与创建
+
+使用 Node 24 和 pnpm 12。按 `protocol/`、`daemon/`、`plugins/remote-hand/` 同级仓库布局，先在 protocol 中运行 `pnpm install --frozen-lockfile && pnpm build`。在本仓库构建，分别在 A、B 安装并启用跨机通道。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+tenon plugin install ./package
+tenon plugin enable remote-hand --peer true
+```
+
+A 主动连接已配对的 B，B 必须对 A 授予完全档。仅在相互信任的机器上使用。命令在 A 上以当前系统用户执行，cwd 限制只约束起始目录，shell 没有沙箱。账号和依赖无需复制到 B。
+
+在 A 上用已登记的 Git 项目和 B 的 Runtime 创建会话。插件由工作区提供者隐式绑定。普通会话无注入。
+
+```sh
+tenon session create --project "$PROJECT_ID" --runtime "$B_RUNTIME" \
+  --peer "$B_PEER" --workspace-provider remote-hand
+```
+
+交接时给 `tenon handoff "$SESSION_ID" --runtime "$B_RUNTIME"` 加同一对参数。启用委派的 agent 可调用 `delegate`，填写 `targetPeerId`、`targetRuntimeId`、`workspaceProvider: "remote-hand"`，沿用 A 的项目，省略 `baseRef`。子会话写回后才发完成回执。
+
+## 同步与命令
+
+- A 按 `git ls-files -co --exclude-standard` 选文件。只同步不含 NUL、单文件不超过 384 KiB 的 UTF-8 文本。跳过符号链接、子模块、嵌套仓库、可执行的 harness 配置和常见密钥文件。密钥过滤按文件名匹配，不能识别源代码中的凭据。
+- 每轮开始拉取 A 的改动，结束写回 B 的改动。同项目串行对账，基线在 A。轮间 B 侧未同步的改动会保留。双方改动不同的文件不写，冲突路径显示在插件活动中。写回失败时不要重跑任务，下一轮开始先补写。
+- `hand_exec` 接受 `command`、相对项目根的 `cwd` 和等待秒数 `wait`（默认 10）。执行前不自动同步。超时返回 `jobId`。用 `hand_job` 的 `op=wait` 或 `cancel` 读取或取消，传上次返回的 `offset` 继续读。输出保留最近 262144 个 UTF-16 码元，已结束的任务保留 30 分钟。插件停止时终止在跑的任务。
+- `hand_sync` 的 `op=status` 查看待推、待拉和冲突，`push` 写回 A，`pull` 拉到 B。可用 `paths` 限定文件或目录。构建前先推所需改动。仅 `pull` 支持 `force=true`，用 A 版本覆盖选中范围内的冲突，包括 A 已删除的文件。
+
+## 镜像管理
+
+在 A 的插件视图 Mirrors 中查找 sessionId、peer 和镜像 Key。开启 Share secret files 后，后续同步才会包含 Git 选中范围内的 `.env` 等密钥。关闭只停止传输，已传内容会留在 B。交接回 A 后镜像默认保留，交回同一 B 可复用。
+
+标记为 Can clean up 的镜像可用 Delete inactive mirror 手动删除。删除会丢弃 B 上未写回的内容。操作时 A 会再次核对会话，通知 B 删除镜像，成功后移除 A 上的基线。状态未知时先恢复连接再检查。也可以带视图中的 Key 在 A 执行对应动作。
+
+```sh
+tenon plugin run remote-hand secrets --values '{"key":"<key>","enabled":true}'
+tenon plugin run remote-hand remove --values '{"key":"<key>"}'
+```
+
+## 验证
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+# 同级 daemon 先完成 pnpm install --frozen-lockfile 和 pnpm build
+node --test test/daemon.mjs
+```
+
+最后一项在临时目录启动两个 daemon，使用测试驱动。macOS 上可指定较短的 TMPDIR 以满足 Unix socket 路径长度限制。
