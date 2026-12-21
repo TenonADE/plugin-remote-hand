@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { promisify } from "node:util";
 import { execFile, execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
@@ -27,7 +27,7 @@ async function until(probe) {
 }
 
 test("two daemons, remote Run and MCP callbacks", { timeout: 60000 }, async t => {
-  const base = mkdtempSync(join(tmpdir(), "r1-"));
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "r1-")));
   const root = join(base, "project");
   const homeA = join(base, "a");
   const homeB = join(base, "b");
