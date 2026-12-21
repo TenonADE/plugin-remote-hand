@@ -191,11 +191,13 @@ test("two daemons, remote Run and MCP callbacks", { timeout: 60000 }, async t =>
   console.log("PASS retry before model", failed.reason.split("\n")[0]);
   const interrupted = await send("disconnect");
   await waiting.promise;
+  const before = resumed.length;
+  const native = (await snapshot()).entities.filter(e => e.type === "Run").at(-1).nativeSessionId;
   await connect(false);
   await done(interrupted, "failed");
   await connect(true);
   await done(await send("resume"));
-  assert.equal(resumed.length, 1);
+  assert.deepEqual(resumed.slice(before), [native]);
   assert.equal(turns.filter(text => text === "disconnect").length, 1);
   console.log("PASS disconnect and resume without replay");
   await done(await send("delegate"));
