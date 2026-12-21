@@ -130,6 +130,7 @@ export class Mirrors {
     const state = this.records.get(key);
     if (!state) throw new Error("Unknown mirror key");
     return this.serial(state.root, signal, async () => {
+      if (!this.records.has(key)) throw new Error("Mirror already removed");
       if (action === "remove") {
         if (await currentPeer(state.sessionId, signal) === state.peerId) throw new Error("Mirror still in use");
         await channel(state.peerId, signal)({ key, secrets: false, op: "remove" });

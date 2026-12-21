@@ -1,10 +1,9 @@
 import { realpath } from "node:fs/promises";
+import { Jobs } from "./jobs.ts";
 import { Mirrors } from "./mirrors.ts";
 import { resolveWorkspace, serve, type Packet } from "./peer.ts";
 import { listen, send } from "./rpc.ts";
 import type { Options } from "./sync.ts";
-
-import { Jobs } from "./jobs.ts";
 
 const jobs = new Jobs();
 let mirrors: Mirrors;

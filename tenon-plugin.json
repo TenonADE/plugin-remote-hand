@@ -9,7 +9,7 @@
     "turnHooks": ["starting", "ending"],
     "peer": true,
     "session": {
-      "instructions": "Edit A's text mirror with native tools. Turns pull first and push last. For git/build/tests on A, hand_sync push before hand_exec, pull results. Check conflicts via hand_sync status.\n",
+      "instructions": "Use native tools here in a text mirror of A's repo. Turns pull first and push last. For git/build/tests on A, hand_sync push before hand_exec, pull results. Check conflicts via hand_sync status.\n",
       "tools": [
         {
           "name": "hand_exec",
@@ -31,7 +31,7 @@
             "type": "object",
             "properties": {
               "jobId": {"type":"string","minLength":1},
-              "op": {"enum":["wait","cancel"]},
+              "op": {"type":"string","enum":["wait","cancel"]},
               "offset": {"type":"integer","minimum":0}
             },
             "required": ["jobId","op"], "additionalProperties": false
@@ -43,7 +43,7 @@
           "inputSchema": {
             "type": "object",
             "properties": {
-              "op": {"enum":["push","pull","status"]},
+              "op": {"type":"string","enum":["push","pull","status"]},
               "paths": {"type":"array","items":{"type":"string","minLength":1}},
               "force": {"type":"boolean"}
             },

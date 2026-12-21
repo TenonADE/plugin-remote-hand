@@ -12,7 +12,7 @@ test("filter secrets, executable config and unsafe paths", () => {
     assert.ok(allowed(path, true));
   }
   for (const path of ["/outside", "../file", ".git/HEAD", "a/.claude/settings.local.json",
-    ".mcp.json", ".codex/config.toml", ".codex/hooks.json", ".gemini/settings.json"]) {
+    ".envrc", ".mcp.json", ".codex/config.toml", ".codex/hooks.json", ".gemini/settings.json"]) {
     assert.equal(allowed(path, true), false);
   }
   assert.ok(allowed("AGENTS.md", false));
@@ -31,7 +31,7 @@ test("git selection and safe compare-and-swap", async t => {
   await symlink(tmpdir(), join(root, "out"));
   await mkdir(join(root, "sub"));
   git("update-index", "--add", "--cacheinfo", "160000," + "1".repeat(40) + ",sub");
-  const paths = await sourcePaths(root, ["sub/new", "ignored", "ignored2", "deleted"], t.signal);
+  const paths = await sourcePaths(root, ["sub/new", "out/blocked", "ignored", "ignored2", "deleted"], t.signal);
   assert.deepEqual(paths.sort(), [".gitignore", "binary", "deleted", "large", "ok", "out"]);
   for (const path of ["binary", "large", "out", "out/foo"]) assert.equal(await inspect(root, path), undefined);
   await assert.rejects(apply(root, { path: "ok", before: "old", after: null }, {}), /changed/);
