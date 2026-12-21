@@ -1,7 +1,8 @@
 // 在同级 daemon、protocol 和本插件均构建后运行。只有模型驱动是测试替身。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { promisify } from "node:util";
+import { execFile, execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -150,6 +151,9 @@ test("two daemons, remote Run and MCP callbacks", { timeout: 60000 }, async t =>
   runtimeId = (await b.request({ type: "ListRuntimes" })).runtimes[0].id;
   const create = { type: "CreateSession", projectId: "work", runtimeId, config: { permissionMode: "auto" } };
   const { id: local } = await a.request(create);
+  const plugins = [{ pluginId }];
+  await assert.rejects(a.request({ ...create, plugins }), { detail: { code: "InvalidPlugin" } });
+  await assert.rejects(a.request({ type: "SetSessionPlugins", sessionId: local, plugins }), { detail: { code: "InvalidPlugin" } });
   const injections = async sessionId => (await a.request({ type: "GetSessionInjections", sessionId })).items
     .filter(i => i.source === "plugin:" + pluginId);
   assert.deepEqual(await injections(local), []);
@@ -207,10 +211,24 @@ test("two daemons, remote Run and MCP callbacks", { timeout: 60000 }, async t =>
   console.log("PASS delegate via remote MCP, receipt after writeback", child.childSessionId);
   const view = async () => (await a.request({ type: "GetPluginView", pluginId })).items.find(i => i.title.startsWith(sessionId));
   const key = (await view()).detail.match(/Key (\w+)/)[1];
+  const cli = async (...args) => {
+    const { stdout } = await promisify(execFile)(process.execPath, [resolve("../../daemon/dist/cli.js"), ...args],
+      { env: { ...process.env, TENON_HOME: homeA }, timeout: 10000 });
+    return JSON.parse(stdout);
+  };
+  const target = ["--runtime", runtimeId, "--peer", peerId, "--workspace-provider", pluginId];
+  const another = await cli("session", "create", "--project", "work", "--permission-mode", "auto", ...target);
+  assert.deepEqual(another.remote, remote);
   const remove = () => a.request({ type: "InvokePluginAction", pluginId, actionId: "remove", values: { key } });
   await assert.rejects(remove(), /still in use/);
   await a.request({ type: "Handoff", sessionId, toRuntimeId: runtimeId });
   assert.match((await view()).title, /Can clean up/);
+  write(mirror, "pending", "preserved");
+  await cli("handoff", sessionId, ...target);
+  assert.match((await view()).title, /Active/);
+  assert.equal(read(mirror, "pending"), "preserved");
+  await cli("handoff", sessionId, "--runtime", runtimeId);
+  console.log("PASS explicit binding rejected, CLI create and handoff reuse");
   await remove();
   assert.ok(!existsSync(mirror));
   assert.equal(await view(), undefined);
