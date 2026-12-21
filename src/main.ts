@@ -4,6 +4,9 @@ import { resolveWorkspace, serve, type Packet } from "./peer.ts";
 import { listen, send } from "./rpc.ts";
 import type { Options } from "./sync.ts";
 
+import { Jobs } from "./jobs.ts";
+
+const jobs = new Jobs();
 let mirrors: Mirrors;
 await listen(async (call, signal) => {
   const progress = (message: string) => send({ jsonrpc: "2.0", method: "progress", params: { id: call.id, message } });
@@ -12,7 +15,7 @@ await listen(async (call, signal) => {
       mirrors = new Mirrors(await realpath(call.params.dataDir));
       await mirrors.load();
       return null;
-    case "shutdown":
+    case "shutdown": jobs.close(); return null;
     case "session.bound": return null;
     case "workspace.prepare": return mirrors.prepare(call.params, signal, progress);
     case "workspace.resolve":
@@ -25,8 +28,13 @@ await listen(async (call, signal) => {
       return null;
     case "tool.call": {
       const { name, sessionId, arguments: args } = call.params;
-      if (name !== "hand_sync") throw new Error("Unknown tool");
-      const report = await mirrors.run(sessionId, args as Options, signal, () => {});
+      let report;
+      switch (name) {
+        case "hand_exec": report = await jobs.exec(sessionId, call.params.projectRoot, args, signal); break;
+        case "hand_job": report = await jobs.read(sessionId, args, signal); break;
+        case "hand_sync": report = await mirrors.run(sessionId, args as Options, signal, () => {}); break;
+        default: throw new Error("Unknown tool");
+      }
       return { type: "PluginToolResult", text: JSON.stringify(report) };
     }
     case "view.get": return mirrors.view(signal);
@@ -38,3 +46,4 @@ await listen(async (call, signal) => {
     default: throw new Error("Unsupported method");
   }
 });
+jobs.close();
