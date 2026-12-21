@@ -152,8 +152,8 @@ test("two daemons, remote Run and MCP callbacks", { timeout: 60000 }, async t =>
   const create = { type: "CreateSession", projectId: "work", runtimeId, config: { permissionMode: "auto" } };
   const { id: local } = await a.request(create);
   const plugins = [{ pluginId }];
-  await assert.rejects(a.request({ ...create, plugins }), { detail: { code: "InvalidPlugin" } });
-  await assert.rejects(a.request({ type: "SetSessionPlugins", sessionId: local, plugins }), { detail: { code: "InvalidPlugin" } });
+  await assert.rejects(a.request({ ...create, plugins }), error => error.detail.code === "InvalidPlugin");
+  await assert.rejects(a.request({ type: "SetSessionPlugins", sessionId: local, plugins }), error => error.detail.code === "InvalidPlugin");
   const injections = async sessionId => (await a.request({ type: "GetSessionInjections", sessionId })).items
     .filter(i => i.source === "plugin:" + pluginId);
   assert.deepEqual(await injections(local), []);
