@@ -2,15 +2,12 @@
 
 会话和 Git 项目留在 A，B 用自己的账号运行 agent。每个会话在 B 的插件数据目录中有独立文本镜像，agent 用原生工具读写。命令通过 Tenon 的 MCP 门面回到 A 执行。
 
-## 安装与创建
+## 启用与创建
 
-使用 Node 24 和 pnpm 12。按 `protocol/`、`daemon/`、`plugins/remote-hand/` 同级仓库布局，先在 protocol 中运行 `pnpm install --frozen-lockfile && pnpm build`。在本仓库构建，分别在 A、B 安装并启用跨机通道。
+随 daemon 提供，默认关闭。在 A、B 上分别启用，跨机通道随之打开。已配对的用户也可以远程启用另一台电脑上的插件。已有独立安装的同名插件继续使用原安装。
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm build
-tenon plugin install ./package
-tenon plugin enable remote-hand --peer true
+tenon plugin enable remote-hand
 ```
 
 A 主动连接已配对的 B，B 必须对 A 授予完全档。仅在相互信任的机器上使用。命令在 A 上以当前系统用户执行，cwd 限制只约束起始目录，shell 没有沙箱。账号和依赖无需复制到 B。
@@ -22,7 +19,7 @@ tenon session create --project "$PROJECT_ID" --runtime "$B_RUNTIME" \
   --peer "$B_PEER" --workspace-provider remote-hand
 ```
 
-交接时给 `tenon handoff "$SESSION_ID" --runtime "$B_RUNTIME"` 加同一对参数。启用委派的 agent 可调用 `delegate`，填写 `targetPeerId`、`targetRuntimeId`、`workspaceProvider: "remote-hand"`，沿用 A 的项目，省略 `baseRef`。子会话写回后才发完成回执。
+交接时给 `tenon handoff "$SESSION_ID" --runtime "$B_RUNTIME"` 加同一对参数。启用委派的 agent 可调用 `delegate`，填写 `targetPeerId`、`targetRuntimeId`、`workspaceProvider: "remote-hand"`，省略 `baseRef`。`projectId` 是 A 的本机项目，默认为当前项目。Super Agent 可选负责的任一项目，其他会话只能用自己的项目。会话、同步和 `hand_exec` 都以所选项目为准。目标离线时返回 `TargetOffline`。agy 未经真机验收，暂不开放，选择它会返回 `RuntimeUnsupported`。子会话写回后才发完成回执。
 
 ## 同步与命令
 
@@ -44,13 +41,15 @@ tenon plugin run remote-hand remove --values '{"key":"<key>"}'
 
 ## 验证
 
+使用 Node 24 和 pnpm 12。按 `protocol/`、`daemon/`、`plugins/` 同级布局检出全部内置插件并安装依赖，先构建 protocol。
+
 ```sh
 pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
-# 同级 daemon 先完成 pnpm install --frozen-lockfile 和 pnpm build
+(cd ../../daemon && pnpm build:bundled)
 node --test test/daemon.mjs
 ```
 
-最后一项在临时目录启动两个 daemon，使用测试驱动。macOS 上可指定较短的 TMPDIR 以满足 Unix socket 路径长度限制。
+最后一项在临时目录启动两个 daemon，使用随包插件和测试驱动。macOS 上可指定较短的 TMPDIR 以满足 Unix socket 路径长度限制。
