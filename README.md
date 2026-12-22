@@ -30,13 +30,14 @@ tenon session create --project "$PROJECT_ID" --runtime "$B_RUNTIME" \
 
 ## 镜像管理
 
-在 A 的插件视图 Mirrors 中查找 sessionId、peer 和镜像 Key。开启 Share secret files 后，后续同步才会包含 Git 选中范围内的 `.env` 等密钥。关闭只停止传输，已传内容会留在 B。交接回 A 后镜像默认保留，交回同一 B 可复用。
+在 A 的右侧边栏打开“文件镜像”（Mirrors）面板，每项显示 sessionId、peer 和镜像 Key。开启 Share secret files 后，后续同步才会包含 Git 选中范围内的 `.env` 等密钥。关闭只停止传输，已传内容会留在 B。交接回 A 后镜像默认保留，交回同一 B 可复用。
 
-标记为 Can clean up 的镜像可用 Delete inactive mirror 手动删除。删除会丢弃 B 上未写回的内容。操作时 A 会再次核对会话，通知 B 删除镜像，成功后移除 A 上的基线。状态未知时先恢复连接再检查。也可以带视图中的 Key 在 A 执行对应动作。
+标记为 Can clean up 的镜像可用 Delete inactive mirror 手动删除。删除会丢弃 B 上未写回的内容。操作时 A 会再次核对会话，通知 B 删除镜像，成功后移除 A 上的基线。状态未知时先恢复连接再检查。也可以在 A 用命令执行，`--item` 传镜像 Key。
 
 ```sh
-tenon plugin run remote-hand secrets --values '{"key":"<key>","enabled":true}'
-tenon plugin run remote-hand remove --values '{"key":"<key>"}'
+tenon plugin view remote-hand mirrors
+tenon plugin run remote-hand secrets --view mirrors --item "$KEY" --values '{"enabled":true}'
+tenon plugin run remote-hand remove --view mirrors --item "$KEY"
 ```
 
 ## 验证

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { PeerRequestResult, PluginRpcRequest, Snapshot } from "@tenonade/protocol/plugin-rpc";
+import type { PluginViewItem } from "@tenonade/protocol";
+import type { PeerRequestResult, PluginRpcRequest, Snapshot, ViewGetResult } from "@tenonade/protocol/plugin-rpc";
 import { digest } from "./files.ts";
 import { request, send } from "./rpc.ts";
 import type { Channel } from "./peer.ts";
@@ -114,16 +115,17 @@ export class Mirrors {
     });
   }
 
-  async view(signal: AbortSignal) {
-    const items = [];
+  async view(signal: AbortSignal): Promise<ViewGetResult> {
+    const items: PluginViewItem[] = [];
     for (const { key, sessionId, peerId, root, pending, secrets } of this.records.values()) {
       let status: string;
       try { status = await currentPeer(sessionId, signal) === peerId ? "Active" : "Can clean up"; }
       catch (error) { signal.throwIfAborted(); status = "Unknown: " + (error as Error).message; }
-      items.push({ title: sessionId + " · " + status,
-        detail: [root, "Peer " + peerId, "Key " + key, pending && "Writeback pending", secrets && "Sharing secrets"].filter(Boolean).join("\n") });
+      items.push({ id: key, title: sessionId + " · " + status,
+        detail: [root, "Peer " + peerId, "Key " + key, pending && "Writeback pending", secrets && "Sharing secrets"].filter(Boolean).join("\n"),
+        link: { type: "session", sessionId }, actions: ["secrets", "remove"] });
     }
-    return { items };
+    return { content: { type: "list", items, empty: { zh: "还没有镜像", en: "No mirrors yet" } } };
   }
 
   async action(action: string, key: string, enabled: boolean, signal: AbortSignal) {

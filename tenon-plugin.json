@@ -1,6 +1,10 @@
 {
   "id": "remote-hand",
   "name": "Remote hand",
+  "description": {
+    "zh": "让另一台电脑上的 agent 修改这台电脑的项目，命令仍在这台电脑执行。",
+    "en": "Let an agent on another computer edit a project on this one. Commands still run here."
+  },
   "version": "0.1.0",
   "api": 1,
   "entry": "dist/main.mjs",
@@ -52,12 +56,12 @@
         }
       ]
     },
-    "view": {"title":"Mirrors"},
+    "panels": [{"id":"mirrors","title":{"zh":"文件镜像","en":"Mirrors"},"icon":"layers","kind":"native"}],
     "actions": [
-      {"id":"remove","title":"Delete inactive mirror","fields":[{"id":"key","title":"Mirror key","type":"text"}]},
-      {"id":"secrets","title":"Share secret files","fields":[
-        {"id":"key","title":"Mirror key","type":"text"},
-        {"id":"enabled","title":"Include secrets","type":"boolean"}
+      {"id":"remove","title":{"zh":"删除不用的镜像","en":"Delete inactive mirror"},"item":true,
+        "confirm":{"zh":"对方电脑上还没写回的内容会丢失。","en":"Anything not yet written back from the other computer will be lost."},"fields":[]},
+      {"id":"secrets","title":{"zh":"同步密钥文件","en":"Share secret files"},"item":true,"fields":[
+        {"id":"enabled","title":{"zh":"包含密钥文件","en":"Include secrets"},"type":"boolean"}
       ]}
     ]
   }

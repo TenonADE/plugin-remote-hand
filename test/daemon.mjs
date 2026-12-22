@@ -229,22 +229,22 @@ test("two daemons, remote Run and MCP callbacks", { timeout: 60000 }, async t =>
     workspaceProvider: pluginId, projectId: "other", task: "elsewhere", canDelegate: false });
   assert.equal(edge.projectId, "other");
   await invoke("task", { op: "upsert", title: "Elsewhere", delegationIds: ["elsewhere"] });
-  const ledger = await until(async () => {
+  const finished = await until(async () => {
     if (failure) throw failure;
     const state = JSON.parse((await invoke("task", { op: "list" })).text);
-    return state.versions[0].receipts.length && state;
+    const [delegation] = state.tasks[0].delegations;
+    return delegation.result && delegation;
   });
-  assert.equal(ledger.versions[0].receipts[0].status, "completed");
-  assert.deepEqual(ledger.delegations.map(d => [d.id, d.projectId, d.state]), [["elsewhere", "other", "completed"]]);
+  assert.deepEqual([finished.delegationId, finished.state], ["elsewhere", "completed"]);
   assert.equal(read(other, "made"), "by B");
   assert.ok(!existsSync(join(root, "made")));
   const owned = await a.request({ type: "ListSessions", projectId: "other" });
   assert.deepEqual(owned.sessions.map(s => [s.id, s.workspace.path]), [[edge.childSessionId, other]]);
-  const mirrors = (await a.request({ type: "GetPluginView", pluginId })).items;
+  const mirrors = (await a.request({ type: "GetPluginView", pluginId, viewId: "mirrors" })).content.items;
   assert.ok(mirrors.find(i => i.title.startsWith(edge.childSessionId)).detail.startsWith(other + "\n"));
   console.log("PASS Super Agent mirrors a managed non-primary project", edge.childSessionId);
-  const view = async () => (await a.request({ type: "GetPluginView", pluginId })).items.find(i => i.title.startsWith(sessionId));
-  const key = (await view()).detail.match(/Key (\w+)/)[1];
+  const view = async () => (await a.request({ type: "GetPluginView", pluginId, viewId: "mirrors" })).content.items.find(i => i.title.startsWith(sessionId));
+  const itemId = (await view()).id;
   const cli = async (...args) => {
     const { stdout } = await promisify(execFile)(process.execPath, [resolve("../../daemon/dist/cli.js"), ...args],
       { env: { ...process.env, TENON_HOME: homeA }, timeout: 10000 });
@@ -253,7 +253,7 @@ test("two daemons, remote Run and MCP callbacks", { timeout: 60000 }, async t =>
   const target = ["--runtime", runtimeId, "--peer", peerId, "--workspace-provider", pluginId];
   const another = await cli("session", "create", "--project", "work", "--permission-mode", "auto", ...target);
   assert.deepEqual(another.remote, remote);
-  const remove = () => a.request({ type: "InvokePluginAction", pluginId, actionId: "remove", values: { key } });
+  const remove = () => a.request({ type: "InvokePluginAction", pluginId, actionId: "remove", viewId: "mirrors", itemId, values: {} });
   await assert.rejects(remove(), /still in use/);
   await a.request({ type: "Handoff", sessionId, toRuntimeId: localRuntimeId });
   assert.match((await view()).title, /Can clean up/);

@@ -38,8 +38,8 @@ await listen(async (call, signal) => {
     }
     case "view.get": return mirrors.view(signal);
     case "action.invoke": {
-      const { actionId, values } = call.params;
-      const text = await mirrors.action(actionId, String(values.key), values.enabled === true, signal);
+      const { actionId, itemId, values } = call.params;
+      const text = await mirrors.action(actionId, itemId!, values.enabled === true, signal);
       return { type: "PluginActionResult", text };
     }
     default: throw new Error("Unsupported method");
