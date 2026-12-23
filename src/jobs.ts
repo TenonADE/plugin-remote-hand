@@ -37,6 +37,11 @@ async function result(job: Job, offset: number, wait: number, signal: AbortSigna
 
 export class Jobs {
   jobs = new Map<string, Job>();
+  changed: (active: boolean) => void;
+
+  constructor(changed: (active: boolean) => void) { this.changed = changed; }
+
+  private report() { this.changed([...this.jobs.values()].some(job => job.exit === undefined)); }
 
   async exec(sessionId: string, projectRoot: string, args: PluginToolArguments, signal: AbortSignal) {
     const root = await realpath(projectRoot);
@@ -53,6 +58,7 @@ export class Jobs {
     child.once("close", (code, reason) => {
       job.exit ??= code ?? reason ?? "unknown";
       finished.resolve();
+      this.report();
       setTimeout(() => this.jobs.delete(job.jobId), 30 * 60_000).unref();
     });
     for (const stream of [child.stdout, child.stderr]) {
@@ -65,6 +71,7 @@ export class Jobs {
       });
     }
     this.jobs.set(job.jobId, job);
+    this.report();
     try { return await result(job, 0, Number(args.wait ?? 10), signal); }
     catch (error) { stop(job); throw error; }
   }

@@ -5,7 +5,8 @@ import { resolveWorkspace, serve, type Packet } from "./peer.ts";
 import { listen, send } from "./rpc.ts";
 import type { Options } from "./sync.ts";
 
-const jobs = new Jobs();
+// 命令可能在轮次结束后继续跑，告诉 daemon 现在停止会打断它。
+const jobs = new Jobs(active => send({ jsonrpc: "2.0", method: "keepAlive", params: { active } }));
 let mirrors: Mirrors;
 await listen(async (call, signal) => {
   const progress = (message: string) => send({ jsonrpc: "2.0", method: "progress", params: { id: call.id, message } });

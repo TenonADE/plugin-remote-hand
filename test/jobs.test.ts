@@ -7,7 +7,8 @@ import { Jobs } from "../src/jobs.ts";
 
 test("commands run in project, job output and cancellation stay in session", async t => {
   const root = await mkdtemp(join(tmpdir(), "rh-"));
-  const jobs = new Jobs();
+  const active: boolean[] = [];
+  const jobs = new Jobs(value => active.push(value));
   t.after(() => { jobs.close(); return rm(root, { recursive: true, force: true }); });
   await symlink(tmpdir(), join(root, "link"));
   for (const cwd of ["link", "..", root]) {
@@ -19,6 +20,8 @@ test("commands run in project, job output and cancellation stay in session", asy
   const result = await jobs.read("s", query, t.signal);
   assert.equal(result.exit, 3);
   assert.equal(result.offset, 11);
+  assert.deepEqual(active, [true, false]);
   const { jobId } = await jobs.exec("s", root, { command: "sleep 30", wait: 0 }, t.signal);
   assert.equal((await jobs.read("s", { jobId, op: "cancel" }, t.signal)).exit, "SIGKILL");
+  assert.deepEqual(active, [true, false, true, false]);
 });
