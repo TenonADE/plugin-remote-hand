@@ -62,7 +62,7 @@ test("two daemons, remote Run and MCP callbacks", { timeout: 60000 }, async t =>
       async close() { paused.resolve(); },
       async *sendTurn({ text }) {
         turns.push(text);
-        const step = text.split("\n").at(-1);
+        const step = text.replace(/\n<\/tenon-event>$/, "").split("\n").at(-1);
         const call = async (name, args) => {
           const runId = input.mcpServers.tenon.args.at(-1);
           const mcp = await Client.connect(paths(homeB).socket, { sessionId: "remote-run", runId });
@@ -216,7 +216,7 @@ test("two daemons, remote Run and MCP callbacks", { timeout: 60000 }, async t =>
   assert.equal(child.depth, 1);
   console.log("PASS delegate via remote MCP, receipt after writeback", child.childSessionId);
   await a.request({ type: "SetPluginEnabled", pluginId: "super-agent", enabled: true });
-  const lead = await a.request({ ...create, runtimeId: localRuntimeId,
+  const lead = await a.request({ type: "CreateSession", config: create.config, runtimeId: localRuntimeId,
     plugins: [{ pluginId: "super-agent", projectIds: ["work", "other"] }] });
   assert.deepEqual(lead.plugins.map(p => p.pluginId), ["super-agent", "memory"]);
   const mcp = await Client.connect(paths(homeA).socket, { sessionId: lead.id });
