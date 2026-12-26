@@ -26,7 +26,8 @@ async function currentPeer(sessionId: string, signal: AbortSignal) {
       params: { command: { type: "GetSnapshot", sessionId } } }, signal) as Snapshot;
     const session = result.entities.find(e => e.type === "Session" && e.id === sessionId);
     if (session?.type !== "Session") throw new Error("Snapshot missing session");
-    return session.remote?.workspaceProvider === "remote-hand" ? session.remote.peerId : undefined;
+    // 交接后原对话仍留在镜像里，归档后才算不再使用。
+    return !session.archived && session.remote?.workspaceProvider === "remote-hand" ? session.remote.peerId : undefined;
   } catch (error) {
     // 宿主把 CommandError 统一映射到 -32001，只保留 message。
     if (["Session outside plugin scope", "Unknown session: " + sessionId, "PermissionDenied", "NotFound"]
