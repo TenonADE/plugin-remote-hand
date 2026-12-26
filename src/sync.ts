@@ -24,17 +24,23 @@ export async function sync(state: Mirror, channel: Channel, options: Options, si
   const base = new Map(state.base);
   const names = new Set(base.keys());
   let cursor = "";
+  let found = false;
   for (;;) {
     const { page, more } = await channel({ key, secrets, op: "list", create: !state.ready, cursor }) as
       { page: string[]; more: boolean };
     for (const name of page) {
       if (!allowed(name, secrets) || name <= cursor) throw new Error("Invalid mirror listing");
+      if (base.has(name)) found = true;
       names.add(name);
       cursor = name;
     }
     if (!more) break;
     if (!page.length) throw new Error("Incomplete mirror listing");
   }
+  // 同步过的文件在镜像里一个都不剩，多半是目录被清空，不当成删除。清掉基线后，下次拉取会补回镜像。
+  // 只同步过一个文件时分不清是清空还是改名，仍按删除处理。
+  const emptied = state.ready && base.size > 1 && !found;
+  if (emptied) base.clear();
   const include = (path: string) => allowed(path, secrets) &&
     (!paths || paths.some(p => p === path || path.startsWith(p + "/")));
   const files = (await sourcePaths(root, [...names].filter(include), signal)).filter(include);
@@ -77,7 +83,8 @@ export async function sync(state: Mirror, channel: Channel, options: Options, si
   }
   if (op !== "status") state.base = [...base];
   const conflicts = report.conflicts;
-  progress(conflicts.length ? ("Conflicts left unchanged (" + conflicts.length + "): " + conflicts.join(", ")).slice(0, 1500)
+  if (emptied) progress("Mirror had lost all synced files. Project files were kept" + (op === "pull" ? " and copied back" : "; the next pull copies them back"));
+  else progress(conflicts.length ? ("Conflicts left unchanged (" + conflicts.length + "): " + conflicts.join(", ")).slice(0, 1500)
     : op + " complete: " + report.synced + " files");
   return report;
 }

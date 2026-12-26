@@ -68,3 +68,38 @@ test("peer batches, conflicts, deletion, skipped files and forced pull", async t
   await symlink(root, mirror);
   await assert.rejects(run({ op: "push" }), /unavailable/);
 });
+
+test("an emptied mirror never deletes project files and is refilled by the next pull", async t => {
+  const tmp = async () => {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), "rh-")));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    return dir;
+  };
+  const root = await tmp();
+  const data = await tmp();
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  const key = digest("emptied");
+  const state: Mirror = { root, key, sessionId: "s", peerId: "b", secrets: false, ready: false, base: [], pending: false };
+  const messages: string[] = [];
+  const run = (op: Options["op"]) => sync(state, packet => serve(data, "a", packet, t.signal), { op }, t.signal, m => messages.push(m));
+  const files = ["one", "two", "three"];
+  for (const path of files) await writeFile(join(root, path), path);
+  await run("pull");
+  state.ready = true;
+  const mirror = await resolveWorkspace(data, "a", key);
+  for (const path of files) await rm(join(mirror, path));
+  await writeFile(join(mirror, "new"), "new");
+  await run("push");
+  assert.match(messages.at(-1)!, /Project files were kept/);
+  for (const path of [...files, "new"]) assert.equal(await readFile(join(root, path), "utf8"), path);
+  // 写回中断后会重试，再推一次也不能删。
+  await run("push");
+  for (const path of files) assert.equal(await readFile(join(root, path), "utf8"), path);
+  await run("pull");
+  for (const path of files) assert.equal(await readFile(join(mirror, path), "utf8"), path);
+  // 补回之后，正常删除照常写回。
+  await rm(join(mirror, "one"));
+  await run("push");
+  await assert.rejects(readFile(join(root, "one")));
+  assert.equal(await readFile(join(root, "two"), "utf8"), "two");
+});
