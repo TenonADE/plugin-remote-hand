@@ -16,7 +16,7 @@ export function reconcile(base: string | undefined, source: Version, mirror: Ver
 }
 
 export async function sync(state: Mirror, channel: Channel, options: Options, signal: AbortSignal,
-  progress: (message: string) => void) {
+  progress: (message: string) => void, save = async () => {}) {
   const { key, secrets, root } = state;
   const { op, paths, force } = options;
   if (force && op !== "pull") throw new Error("Only pull accepts force");
@@ -40,7 +40,14 @@ export async function sync(state: Mirror, channel: Channel, options: Options, si
   // 同步过的文件在镜像里一个都不剩，多半是目录被清空，不当成删除。清掉基线后，下次拉取会补回镜像。
   // 只同步过一个文件时分不清是清空还是改名，仍按删除处理。
   const emptied = state.ready && base.size > 1 && !found;
-  if (emptied) base.clear();
+  if (emptied) {
+    base.clear();
+    // 先存下来。补回途中断线或重启后，才会接着补，而不是把没补回的当成删除。
+    if (op !== "status") {
+      state.base = [];
+      await save();
+    }
+  }
   const include = (path: string) => allowed(path, secrets) &&
     (!paths || paths.some(p => p === path || path.startsWith(p + "/")));
   const files = (await sourcePaths(root, [...names].filter(include), signal)).filter(include);

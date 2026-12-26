@@ -81,6 +81,7 @@ test("an emptied mirror never deletes project files and is refilled by the next 
   const key = digest("emptied");
   const state: Mirror = { root, key, sessionId: "s", peerId: "b", secrets: false, ready: false, base: [], pending: false };
   const messages: string[] = [];
+  let saved = structuredClone(state);
   const run = (op: Options["op"]) => sync(state, packet => serve(data, "a", packet, t.signal), { op }, t.signal, m => messages.push(m));
   const files = ["one", "two", "three"];
   for (const path of files) await writeFile(join(root, path), path);
@@ -97,6 +98,20 @@ test("an emptied mirror never deletes project files and is refilled by the next 
   for (const path of files) assert.equal(await readFile(join(root, path), "utf8"), path);
   await run("pull");
   for (const path of files) assert.equal(await readFile(join(mirror, path), "utf8"), path);
+  // 补回途中断线，重试要接着补，不能把没补回的当成删除。
+  for (const path of [...files, "new"]) await rm(join(mirror, path));
+  await assert.rejects(sync(state, async packet => {
+    if (packet.op !== "write") return serve(data, "a", packet, t.signal);
+    await writeFile(join(mirror, "one"), "one");
+    throw new Error("offline");
+  }, { op: "pull" }, t.signal, () => {}, async () => { saved = structuredClone(state); }), /offline/);
+  Object.assign(state, saved);
+  await run("pull");
+  await run("push");
+  for (const path of files) {
+    assert.equal(await readFile(join(root, path), "utf8"), path);
+    assert.equal(await readFile(join(mirror, path), "utf8"), path);
+  }
   // 补回之后，正常删除照常写回。
   await rm(join(mirror, "one"));
   await run("push");

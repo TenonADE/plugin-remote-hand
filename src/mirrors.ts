@@ -84,7 +84,7 @@ export class Mirrors {
         changed();
       }
       if (root !== state.root) throw new Error("Project root changed");
-      await sync(state, channel(peerId, signal), { op: state.pending ? "status" : "pull" }, signal, progress);
+      await sync(state, channel(peerId, signal), { op: state.pending ? "status" : "pull" }, signal, progress, () => this.save(state));
       state.ready = true;
       await this.save(state);
       return { workspaceKey: key };
@@ -97,7 +97,7 @@ export class Mirrors {
     const state = candidates.find(s => s.peerId === peer);
     if (!state?.ready) throw new Error("No prepared mirror");
     return this.serial(state.root, signal, async () => {
-      const transfer = (options: Options) => sync(state, channel(state.peerId, signal), options, signal, progress);
+      const transfer = (options: Options) => sync(state, channel(state.peerId, signal), options, signal, progress, () => this.save(state));
       if (mode === "starting" && state.pending) {
         progress("Retrying incomplete writeback");
         await transfer({ op: "push" });
